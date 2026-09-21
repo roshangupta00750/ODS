@@ -53,6 +53,15 @@ secure_pixel_catalog_sources() {
     local install_dir="$1" source
     local sources=()
 
+    # A path beginning with '-' would be read as an option. GNU chmod ends
+    # option parsing with `--`, but BSD chmod (macOS, which get-ods.sh
+    # supports) has no such argument and rejects it as a missing file, so the
+    # install aborted here. Normalise the prefix instead, which keeps the
+    # protection on both platforms.
+    case "$install_dir" in
+        -*) install_dir="./$install_dir" ;;
+    esac
+
     for source in \
         "$install_dir/config/extensions-catalog.json" \
         "$install_dir/extensions/library/services" \
@@ -62,7 +71,7 @@ secure_pixel_catalog_sources() {
         fi
     done
 
-    (( ${#sources[@]} == 0 )) || chmod -R go-w -- "${sources[@]}"
+    (( ${#sources[@]} == 0 )) || chmod -R go-w "${sources[@]}"
 }
 
 

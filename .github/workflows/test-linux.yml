@@ -248,6 +248,9 @@ jobs:
       - name: Pixel Provider and Access Contracts
         run: python3 -m unittest discover -s tests -p 'test_pixel_*.py' -v
 
+      - name: Pixel Catalog Source Permissions
+        run: bash tests/test-bootstrap-pixel-catalog-permissions.sh
+
       - name: Service Registry Tests
         run: |
           python3 tests/test_pixel_agent_teams_roles_count.py
