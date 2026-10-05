@@ -86,7 +86,6 @@ tests/test-llama-memory-budget.sh
 tests/test-llama-mtp-args.sh
 tests/test-llm-cold-storage-arithmetic.py
 tests/test-local-app-auth-defaults.sh
-tests/test-no-credentials-in-argv.sh
 tests/test-locale-safe-cpu-formatting.sh
 tests/test-macos-agent-python.sh
 tests/test-macos-bridge-bootstrap-retry.sh
@@ -108,6 +107,7 @@ tests/test-model-library-coverage.py
 tests/test-model-library-verdicts.py
 tests/test-network-security.sh
 tests/test-network-timeouts.sh
+tests/test-no-credentials-in-argv.sh
 tests/test-nonroot-image-source-modes.sh
 tests/test-ods-cli-bootstrap-env-refresh.sh
 tests/test-ods-cli-host-cpu-fallback.sh
@@ -133,6 +133,7 @@ tests/test-opencode-runtime.sh
 tests/test-parallel-health-checks.sh
 tests/test-path-utils-cross-platform.py
 tests/test-perplexica-embedding-defaults.py
+tests/test-phase05-docker-buildx.sh
 tests/test-phase05-podman-shim.sh
 tests/test-phase06-secret-generation.sh
 tests/test-phase08-selected-images.sh
