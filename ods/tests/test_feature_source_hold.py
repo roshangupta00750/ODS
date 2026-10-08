@@ -13,7 +13,7 @@ def feature_functions():
     return source[start:end]
 
 
-def run_selection(tmp_path, *, managed=True, same=False, enable=True, both=False, apply=False, token=False, disable=False):
+def run_selection(tmp_path, *, managed=True, same=False, enable=True, both=False, apply=False, token=False, disable=False, plain=False):
     home, source, installed = (tmp_path / name for name in ('home', 'source', 'installed'))
     for path in (home, source, installed):
         path.mkdir()
@@ -42,6 +42,11 @@ def run_selection(tmp_path, *, managed=True, same=False, enable=True, both=False
                        'cp "$SCRIPT_DIR/extensions/services/whisper/compose.yaml" "$INSTALL_DIR/extensions/services/whisper/compose.yaml"\n')
         if disable:
             script += 'rm "$HOME/.config/ods/pixel-managed.json"\nENABLE_PIXEL_RUNTIME=false\n'
+        if plain:
+            # Phase06 took no hold (interrupted first install): the ordinary
+            # source copy overwrites candidate names but keeps prior ones.
+            script += ('cp -a "$SCRIPT_DIR/extensions/services/whisper/." "$INSTALL_DIR/extensions/services/whisper/"\n'
+                       '_ODS_PIXEL_SOURCE_PLAIN_COPY=true\n')
         script += '_ods_apply_deferred_feature_state\n'
     result = subprocess.run(['/bin/bash', '-c', script, 'feature-test', str(home), str(source), str(installed), str(enable).lower()], capture_output=True, text=True)
     return result, source, installed
@@ -86,6 +91,24 @@ def test_deferred_apply_refuses_unheld_managed_selection_change(tmp_path):
     result, _, installed = run_selection(tmp_path, apply=True)
     assert result.returncode != 0
     assert (installed/'extensions/services/whisper/compose.yaml.disabled').exists()
+
+
+@pytest.mark.parametrize('enable', [True, False])
+def test_plain_copy_after_interrupted_first_install_applies_changed_selection(tmp_path, enable):
+    result, _, installed = run_selection(tmp_path, apply=True, plain=True, both=not enable, enable=enable)
+    assert result.returncode == 0, result.stderr
+    service = installed / 'extensions/services/whisper'
+    assert (service / 'compose.yaml').exists() == enable
+    assert (service / 'compose.yaml.disabled').exists() != enable
+
+
+def test_plain_copy_flag_is_set_only_on_the_unheld_transition_path():
+    phase = (ROOT / 'installers/phases/06-directories.sh').read_text()
+    case = phase[phase.index('case "$_phase06_pixel_source_transition" in'):]
+    case = case[:case.index('esac')]
+    unheld = case[case.index('            1)'):case.index('            *)')]
+    assert '_ODS_PIXEL_SOURCE_PLAIN_COPY=true' in unheld
+    assert phase.count('_ODS_PIXEL_SOURCE_PLAIN_COPY=true') == 1
 
 
 def test_explicit_deactivation_applies_selection_after_marker_retirement(tmp_path):

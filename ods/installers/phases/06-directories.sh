@@ -479,6 +479,10 @@ else
                 unset _phase06_pixel_binary _phase06_source_downstream
                 ;;
             1)
+                # No held transaction: the ordinary source copy below brings in
+                # the candidate tree, so phase 03's deferred step applies the
+                # selected feature state as it does for an unmanaged install.
+                _ODS_PIXEL_SOURCE_PLAIN_COPY=true
                 _phase06_prune_retired_services
                 ;;
             *)

@@ -409,7 +409,13 @@ _ods_apply_deferred_feature_state() {
         candidate="$SCRIPT_DIR/extensions/services/$svc/compose.yaml"
         installed="$INSTALL_DIR/extensions/services/$svc/compose.yaml"
         [[ -e "$candidate" || -e "${candidate}.disabled" ]] || continue
-        if _ods_feature_source_managed || [[ -n "${ODS_PIXEL_SOURCE_TRANSACTION:-}" ]]; then
+        # A held transaction already projected the selection, so any later
+        # rename would invalidate its after-inventory. Phase06's plain-copy
+        # path (an interrupted first install, or no source change) took no
+        # hold; its copy keeps the prior counterpart name, which the
+        # selection below retires.
+        if [[ -n "${ODS_PIXEL_SOURCE_TRANSACTION:-}" ]] \
+            || { _ods_feature_source_managed && [[ "${_ODS_PIXEL_SOURCE_PLAIN_COPY:-false}" != true ]]; }; then
             _ods_feature_pair_equal "$candidate" "$installed" || {
                 error "Feature source was not reconciled by the held source transaction."
                 return 1
