@@ -3,7 +3,7 @@
   "generatedBy": "scripts/generate-llama-architectures.py",
   "backendBuilds": {
     "nvidia": "b11429",
-    "cpu": "b9014",
+    "cpu": "b11429",
     "amd": "b9014",
     "apple": "b9014",
     "intel": "b9014",

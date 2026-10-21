@@ -58,7 +58,7 @@ SKIPPED_PREFIXES = ("tests/", "vendor/", "node_modules/", "data/", "docs/")
 # expected build from NVIDIA: advancing CUDA does not qualify that backend.
 BACKEND_BUILDS = {
     "nvidia": "b11429",
-    "cpu": "b9014",
+    "cpu": "b11429",
     "amd-vulkan": "b9014",
     "amd-rocm": "b9014",
     "intel": "b9014",
