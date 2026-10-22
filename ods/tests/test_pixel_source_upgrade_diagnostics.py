@@ -203,6 +203,7 @@ def test_manager_cli_refusals_preserve_all_fixture_state(
         assert reason in message
         assert 'Restore the complete matching prior installation state' in message
         assert 'owner-authorized clean install' in message
+        assert './ods-uninstall.sh' in message and '--keep-models' in message
     else:
         assert 'is missing' not in message
         assert 'Preserve any existing admission hold' in message

@@ -1662,7 +1662,9 @@ def _failure_message(error):
     }.get(str(error)) if isinstance(error, UpgradeError) else None
     if reason:
         return (reason + " Automatic source upgrade is refused. Restore the complete matching prior "
-                "installation state, or use an owner-authorized clean install. "
+                "installation state, or use an owner-authorized clean install: from the installation "
+                "directory run ./ods-uninstall.sh (add --keep-models to keep downloaded models), "
+                "then run the installer again. "
                 "Do not recreate protected state or discard any existing admission hold.")
     # The helper's and the coordinator's refusal codes are fixed tokens (for
     # example model-hold-unconfirmed); naming one tells the owner what blocks
