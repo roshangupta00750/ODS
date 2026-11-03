@@ -76,6 +76,7 @@ from routers import (
     model_routes as model_routes_router, remote_provider_status, templates,
     auth as auth_router,
     dashboard_session,
+    remote_access,
     magic_link,
     oauth_passthrough,
     talk,
@@ -1277,6 +1278,7 @@ app.include_router(models_router.router)
 app.include_router(templates.router)
 app.include_router(auth_router.router)
 app.include_router(dashboard_session.router)
+app.include_router(remote_access.router)
 app.include_router(magic_link.router)
 app.include_router(oauth_passthrough.router)
 app.include_router(talk.router)

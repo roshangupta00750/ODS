@@ -22,6 +22,8 @@ const ODSTalk = lazy(() => import('./pages/ODSTalk'))
 const SettingsModal = lazy(() => import('./components/SettingsModal'))
 const Pixel = lazy(() => import('./pages/Pixel'))
 const PixelSettings = lazy(() => import('./pages/PixelSettings'))
+// Phone view a paired phone lands on (`ods remote pair` QR codes open /remote).
+const RemoteControl = lazy(() => import('./pages/RemoteControl'))
 
 function getStorageValue(storage, key) {
   try {
@@ -111,6 +113,16 @@ function App() {
           </div>
         }>
           <FirstBoot onComplete={dismissFirstRun} />
+        </Suspense>
+      </div>
+    )
+  }
+
+  if (location.pathname === '/remote') {
+    return (
+      <div className="min-h-screen bg-theme-bg text-theme-text">
+        <Suspense fallback={<div className="min-h-screen bg-theme-bg" aria-busy="true" />}>
+          <RemoteControl status={status} loading={loading} />
         </Suspense>
       </div>
     )

@@ -1,4 +1,9 @@
-"""Persistent, salted dashboard password; never store the plaintext credential."""
+"""Persistent, salted dashboard password; never store the plaintext credential.
+
+The same directory also holds the dashboard session revision, a random value
+mixed into the session signing key so the owner can sign every device out
+("Sign out all phones") without changing the password.
+"""
 from __future__ import annotations
 
 import hashlib
@@ -66,3 +71,43 @@ def save(password: str) -> None:
     finally:
         if temporary and os.path.exists(temporary):
             os.unlink(temporary)
+
+
+def _session_revision_file() -> Path:
+    # Derived from PASSWORD_FILE so both records always live side by side.
+    return PASSWORD_FILE.with_name("dashboard-session-revision.json")
+
+
+def session_revision() -> str:
+    """Current session revision, or "" before the owner first signed all devices out."""
+    try:
+        value = json.loads(_session_revision_file().read_text(encoding="utf-8"))
+        if value.get("version") != 1 or len(bytes.fromhex(value["revision"])) != 24:
+            raise ValueError("Invalid session revision record")
+        return value["revision"]
+    except FileNotFoundError:
+        return ""
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        # A damaged record must not silently restore sessions it revoked.
+        raise HTTPException(503, "Dashboard session storage is unavailable. Check ODS on this machine.") from None
+
+
+def bump_session_revision() -> str:
+    """Atomically store a new random session revision (0600) and return it."""
+    revision_value = secrets.token_hex(24)
+    target = _session_revision_file()
+    temporary = None
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        descriptor, temporary = tempfile.mkstemp(prefix=".dashboard-session-revision-", dir=target.parent)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as stream:
+            json.dump({"version": 1, "revision": revision_value}, stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, target)
+    except OSError:
+        raise HTTPException(503, "Could not sign devices out. Check available storage on the ODS machine and try again.") from None
+    finally:
+        if temporary and os.path.exists(temporary):
+            os.unlink(temporary)
+    return revision_value

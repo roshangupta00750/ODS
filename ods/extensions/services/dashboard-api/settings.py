@@ -77,6 +77,8 @@ _LIVE_READ_ENV_KEYS = {
     # Read directly from the bind-mounted .env on each Hub request and host
     # agent fallback, so recreating services would only add downtime.
     "HF_TOKEN",
+    # Phone remote LAN address (routers/remote_access.py), read per request.
+    "ODS_REMOTE_HOST",
 }
 # Keys of the removed legacy OpenClaw extension, the removed AMD GAIA
 # library recipe and the removed Lemonade runtime; marked "deprecated" and

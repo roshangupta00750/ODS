@@ -243,6 +243,10 @@ is at `http://<your-ip>:3000` with its sign-in turned on. For
 [Quick LAN Access](SECURITY.md#quick-lan-access) first: it explains which
 passwords to set before you expose anything.
 
+To use ODS from your phone on the same Wi-Fi, run `ods remote on` and scan the
+QR code it shows. See [Phone Remote](SECURITY.md#phone-remote); it is plain
+HTTP, so use it only on Wi-Fi you trust.
+
 ### How do I create a workflow?
 Workflows run in n8n, which is optional: choose Full Stack or `--workflows`
 when installing, or run `ods enable n8n` and then `ods start n8n`. Open

@@ -114,6 +114,39 @@ firewalls such as `ufw` do not reliably restrict them. Restrict exposure with
 private tunnel such as Tailscale. In LAN mode the Dashboard's network port is
 `3011`; port `3001` stays on this machine's loopback.
 
+### Phone Remote
+
+`ods remote` lets a phone on the same Wi-Fi open the Dashboard by scanning a
+QR code (`./ods-macos.sh remote` on macOS):
+
+```bash
+ods remote on       # BIND_ADDRESS=0.0.0.0, recreate the dashboard, show a QR code
+ods remote pair     # a new one-time QR code for another phone
+ods remote status   # on/off and the address phones use
+ods remote off      # BIND_ADDRESS=127.0.0.1, recreate the dashboard, sign out all phones
+```
+
+The QR code holds a one-time sign-in link: it signs the phone in (no password
+needed) and expires after 10 minutes. Treat it like a password: do not share
+it, screenshot it or paste it into support messages. A paired phone stays
+signed in for 30 days and lands on a compact remote view (`/remote`) with
+service status, start/stop for extensions and an **Open Portal** button. On
+the ODS computer, **Settings → Phone remote** shows the same QR code and
+**Sign out all phones**, which ends every dashboard session except the
+browser that clicked it; the password does not change.
+
+`ods remote on` uses the LAN mode above, so the same rules apply: services that
+follow `BIND_ADDRESS`, such as Open WebUI, also listen on the network after
+their next restart (with sign-in on). Backend APIs and native inference stay on
+`127.0.0.1`. The CLI records the detected address as `ODS_REMOTE_HOST` in
+`.env` for the Dashboard's **Pair a phone** button; set a hostname there (or
+use `--host`) if the detected address is wrong.
+
+**LAN access is plain HTTP on your local network.** Anyone on the same network
+can watch that traffic, so use the phone remote only on Wi-Fi you trust (not
+cafe, hotel or guest networks). For access from outside your home, use
+[Tailscale](docs/TAILSCALE.md) instead of exposing ports.
+
 For other services, use an explicitly configured authenticated reverse proxy
 or private tunnel. The optional ODS proxy enforces the Dashboard owner session
 before forwarding LAN requests to Hermes.
@@ -161,7 +194,9 @@ on the ODS computer, or run `ods dashboard-login` there and open its one-time
 link. The link expires after 10 minutes and opens password setup without the
 old password. Saving a replacement revokes other dashboard sessions and unused
 links. No email service or separately saved recovery key is required. Rotating
-`DASHBOARD_API_KEY` also signs every browser out. Magic-link guest invites for chat
+`DASHBOARD_API_KEY` also signs every browser out, and **Sign out all phones**
+(Settings → Phone remote, or `ods remote off`) does so without changing the
+password. Magic-link guest invites for chat
 never grant dashboard, ODS Talk or Hermes access.
 
 ### Trust Boundary

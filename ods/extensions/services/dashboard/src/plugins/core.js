@@ -10,6 +10,7 @@ import {
   UserPlus,
   CreditCard,
   Code,
+  Smartphone,
 } from 'lucide-react'
 import { isRemoteInference } from '../lib/inferenceMode'
 
@@ -21,6 +22,7 @@ const Models = lazy(() => import('../pages/Models'))
 const RemoteProvider = lazy(() => import('../pages/RemoteProvider'))
 const ServiceMap = lazy(() => import('../pages/ServiceMap'))
 const Invites = lazy(() => import('../pages/Invites'))
+const PhoneRemote = lazy(() => import('../pages/PhoneRemote'))
 const Usage = lazy(() => import('../pages/Usage'))
 const Pixel = lazy(() => import('../pages/Pixel'))
 const PixelSettings = lazy(() => import('../pages/PixelSettings'))
@@ -136,6 +138,18 @@ export const coreRoutes = [
     getProps: () => ({}),
     sidebar: false,
     order: 4,
+  },
+  {
+    // Owner page: network access status, phone pairing QR and "Sign out all
+    // phones". The phone itself lands on /remote, which App renders fullscreen.
+    id: 'phone-remote',
+    path: '/phone-remote',
+    label: 'Phone remote',
+    icon: Smartphone,
+    component: PhoneRemote,
+    getProps: () => ({}),
+    sidebar: false,
+    order: 4.1,
   },
   {
     id: 'settings',

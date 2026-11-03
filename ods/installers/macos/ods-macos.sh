@@ -15,6 +15,7 @@
 #   ./ods-macos.sh config edit         # Open .env in $EDITOR
 #   ./ods-macos.sh chat "message"      # Quick chat via API
 #   ./ods-macos.sh update              # Pull latest images and restart
+#   ./ods-macos.sh remote on|off|status|pair  # Phone remote on this Wi-Fi
 #   ./ods-macos.sh version             # Show version
 #   ./ods-macos.sh help                # Show help
 #
@@ -1455,6 +1456,24 @@ cmd_version() {
     echo -e "${BGRN}ODS v${ODS_VERSION} (macOS Apple Silicon)${NC}"
 }
 
+# Phone remote: the logic is shared with ods-cli in scripts/ods-remote.sh.
+# Recreating goes through cmd_restart, so DOCKER_HOST and this CLI's compose
+# flags and private-state launch path apply unchanged.
+ods_remote_recreate_dashboard() {
+    cmd_restart dashboard
+}
+
+cmd_remote() {
+    local helper="${INSTALL_DIR}/scripts/ods-remote.sh"
+    if [[ ! -f "$helper" ]]; then
+        ai_err "Missing ${helper}; re-run the installer to update ODS."
+        return 1
+    fi
+    # shellcheck source=../../scripts/ods-remote.sh
+    source "$helper"
+    ods_remote_main "$@"
+}
+
 show_help() {
     echo ""
     echo -e "  ${BGRN}ODS CLI (macOS)${NC}"
@@ -1474,6 +1493,8 @@ show_help() {
     echo -e "  ${GRN}  chat \"message\"${NC}      ${DGRN}Quick chat via API${NC}"
     echo -e "  ${GRN}  update${NC}              ${DGRN}Pull latest images and restart${NC}"
     echo -e "  ${GRN}  update-pixel${NC}        ${DGRN}Update the native Pixel runtime and services${NC}"
+    echo -e "  ${GRN}  remote on|off${NC}       ${DGRN}Phone remote: network access + QR sign-in (trusted Wi-Fi)${NC}"
+    echo -e "  ${GRN}  remote status|pair${NC}  ${DGRN}Show the phone address / a new one-time QR code${NC}"
     echo -e "  ${GRN}  version${NC}             ${DGRN}Show version${NC}"
     echo -e "  ${GRN}  help${NC}                ${DGRN}Show this help${NC}"
     echo ""
@@ -1481,6 +1502,7 @@ show_help() {
     echo -e "  ${DGRN}  ./ods-macos.sh status${NC}"
     echo -e "  ${DGRN}  ./ods-macos.sh logs llama-server 50${NC}"
     echo -e "  ${DGRN}  ./ods-macos.sh restart open-webui${NC}"
+    echo -e "  ${DGRN}  ./ods-macos.sh remote on${NC}"
     echo -e "  ${DGRN}  ./ods-macos.sh chat \"What is quantum computing?\"${NC}"
     echo ""
 }
@@ -1533,6 +1555,7 @@ case "$COMMAND" in
     chat)       cmd_chat "$*" ;;
     update)     cmd_update ;;
     update-pixel) cmd_update_pixel "$@" ;;
+    remote)     cmd_remote "$@" ;;
     version)    cmd_version ;;
     help)       show_help ;;
     *)

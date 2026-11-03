@@ -35,7 +35,7 @@ _ods_completion() {
     _init_completion || return
 
     # Main commands and their aliases
-    local main_commands="gpu status status-json list enable disable preset mode model backup restore logs restart start stop update shell config chat benchmark doctor help version"
+    local main_commands="gpu status status-json list enable disable preset mode model backup restore logs restart start stop update shell config chat benchmark doctor remote dashboard-login help version"
     local aliases="g s ls p m l r u sh cfg c bench b diag d h v"
 
     # Service names (from ods-cli aliases section)
@@ -63,6 +63,10 @@ _ods_completion() {
                     ;;
                 model)
                     COMPREPLY=($(compgen -W "current list swap" -- "$cur"))
+                    return 0
+                    ;;
+                remote)
+                    COMPREPLY=($(compgen -W "on off status pair" -- "$cur"))
                     return 0
                     ;;
                 config|cfg)
@@ -116,6 +120,14 @@ _ods_completion() {
                         import)
                             # Complete with .tar.gz files
                             COMPREPLY=($(compgen -f -X '!*.tar.gz' -- "$cur"))
+                            return 0
+                            ;;
+                    esac
+                    ;;
+                remote)
+                    case $prev in
+                        on|pair)
+                            COMPREPLY=($(compgen -W "--host" -- "$cur"))
                             return 0
                             ;;
                     esac

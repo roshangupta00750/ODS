@@ -8,11 +8,14 @@ forwarding headers. Every other request (LAN mode, ODS proxy, a reverse proxy
 or Tailscale Serve in front of localhost, a DNS-rebinding page) must first
 present the signed ``ods-dashboard-session`` cookie issued here.
 
-Sign-in accepts a user-chosen password or a one-time recovery link minted by
-``ods dashboard-login`` (``POST /api/auth/dashboard-session/link``, which needs
-the key). Sessions are stateless and signed with a key derived from
-``DASHBOARD_API_KEY`` and the password revision: replacing the password or
-rotating that key signs every device out. Direct API-key login remains for
+Sign-in accepts a user-chosen password or a one-time link minted with the key
+(``POST /api/auth/dashboard-session/link``). A link has a purpose: "recovery"
+(``ods dashboard-login``; the browser is then asked to choose a password) or
+"pair" (``ods remote pair`` / the Phone remote page; the device is simply
+signed in). Sessions are stateless and signed with a key derived from
+``DASHBOARD_API_KEY``, the password revision and the session revision:
+replacing the password, rotating that key or "Sign out all phones"
+(``POST /api/auth/dashboard-session/revoke-all``) signs every device out. Direct API-key login remains for
 internal compatibility; the browser never asks users to copy the server key.
 
 This cookie is deliberately separate from ``ods-session`` (magic links, ODS
@@ -45,6 +48,7 @@ router = APIRouter(tags=["dashboard-session"])
 SESSION_COOKIE_NAME = "ods-dashboard-session"
 SESSION_TTL_SECONDS = 30 * 24 * 3600
 LOGIN_LINK_TTL_SECONDS = 10 * 60
+LINK_PURPOSES = ("recovery", "pair")
 _FORMAT = "v1"
 _MAX_CREDENTIAL_LENGTH = 512
 
@@ -53,7 +57,7 @@ _MAX_CREDENTIAL_LENGTH = 512
 _FAILURE_LIMIT = 10
 _FAILURE_WINDOW_SECONDS = 300
 _FAILURES: dict[str, list[float]] = {}
-_LOGIN_LINKS: dict[str, float] = {}  # sha256(token) -> expiry; single process
+_LOGIN_LINKS: dict[str, tuple[float, str]] = {}  # sha256(token) -> (expiry, purpose); single process
 _LOCK = threading.Lock()
 
 
@@ -62,10 +66,13 @@ def _b64u(data: bytes) -> str:
 
 
 def _signing_key() -> bytes:
-    return hmac.new(
-        security.DASHBOARD_API_KEY.encode("utf-8"),
-        b"ods-dashboard-session/v1:" + dashboard_password.revision().encode("ascii"), hashlib.sha256
-    ).digest()
+    material = b"ods-dashboard-session/v1:" + dashboard_password.revision().encode("ascii")
+    session_revision = dashboard_password.session_revision()
+    if session_revision:
+        # Absent until the first "sign out all phones", so sessions issued
+        # before this revision existed stay valid across the upgrade.
+        material += b":sessions:" + session_revision.encode("ascii")
+    return hmac.new(security.DASHBOARD_API_KEY.encode("utf-8"), material, hashlib.sha256).digest()
 
 
 def _sign(payload: str) -> str:
@@ -104,11 +111,32 @@ def _recent_failures(client: str, now: float) -> list[float]:
     return recent
 
 
-def _consume_login_link(token: str, now: float) -> bool:
-    digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
-    for stale in [key for key, expiry in _LOGIN_LINKS.items() if expiry <= now]:
+def _drop_stale_links(now: float) -> None:
+    for stale in [key for key, (expiry, _purpose) in _LOGIN_LINKS.items() if expiry <= now]:
         del _LOGIN_LINKS[stale]
-    return _LOGIN_LINKS.pop(digest, 0) > now
+
+
+def _consume_login_link(token: str, now: float) -> str | None:
+    """Return the link's purpose and forget it, or None if unknown/expired."""
+    digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    _drop_stale_links(now)
+    expiry, purpose = _LOGIN_LINKS.pop(digest, (0.0, ""))
+    return purpose if expiry > now else None
+
+
+def mint_login_link(purpose: str = "recovery", now: float | None = None) -> str:
+    """Store a new one-time link token (only its hash) and return the token.
+
+    Callers put it in a URL fragment (``#ods-login=``) so it never reaches
+    server or proxy logs; never log the returned value."""
+    if purpose not in LINK_PURPOSES:
+        raise ValueError(f"unknown link purpose: {purpose!r}")
+    token = secrets.token_urlsafe(32)
+    now = time.time() if now is None else now
+    with _LOCK:
+        _drop_stale_links(now)
+        _LOGIN_LINKS[hashlib.sha256(token.encode("utf-8")).hexdigest()] = (now + LOGIN_LINK_TTL_SECONDS, purpose)
+    return token
 
 
 def _credential(payload: Any) -> tuple[str, str]:
@@ -147,12 +175,14 @@ def dashboard_login(request: Request, payload: Annotated[Any, Body()] = None) ->
     with _LOCK:
         if len(_recent_failures(client, now)) >= _FAILURE_LIMIT:
             raise HTTPException(status_code=429, detail="Too many sign-in attempts. Wait a few minutes and try again.")
+        purpose = None
         if kind == "password":
             ok = dashboard_password.verify(value)
         elif kind == "key":
             ok = hmac.compare_digest(value.encode("utf-8"), security.DASHBOARD_API_KEY.encode("utf-8"))
         else:
-            ok = _consume_login_link(value, now)
+            purpose = _consume_login_link(value, now)
+            ok = purpose is not None
         if not ok:
             _FAILURES.setdefault(client, []).append(now)
         if not ok:
@@ -161,9 +191,14 @@ def dashboard_login(request: Request, payload: Annotated[Any, Body()] = None) ->
                       if kind == "token" else "That password is not correct.")
             raise HTTPException(status_code=401, detail=detail)
 
-        logger.info("dashboard sign-in accepted method=%s client=%s", kind, client)
-        response = JSONResponse({"signedIn": True,
-                                 "passwordSetup": kind == "token" or dashboard_password.record() is None},
+        logger.info("dashboard sign-in accepted method=%s client=%s", purpose or kind, client)
+        # A recovery link always leads to choosing a password. A pair link
+        # only signs this device in (a phone scanning the owner's QR code).
+        if purpose == "pair":
+            password_setup = False
+        else:
+            password_setup = kind == "token" or dashboard_password.record() is None
+        response = JSONResponse({"signedIn": True, "passwordSetup": password_setup},
                                 headers={"Cache-Control": "no-store"})
         _set_session_cookie(response, request, now)
         return response
@@ -209,15 +244,44 @@ def dashboard_logout() -> JSONResponse:
     return response
 
 
+def _link_purpose(payload: Any) -> str:
+    if payload is None or payload == {}:
+        return "recovery"
+    if (isinstance(payload, dict) and set(payload) == {"purpose"}
+            and isinstance(payload["purpose"], str) and payload["purpose"] in LINK_PURPOSES):
+        return payload["purpose"]
+    raise HTTPException(status_code=422, detail='Send no body, or {"purpose": "recovery"} or {"purpose": "pair"}.')
+
+
 @router.post("/api/auth/dashboard-session/link", dependencies=[Depends(verify_api_key)])
-def dashboard_login_link(response: Response) -> dict:
-    """One-time sign-in token for ``ods dashboard-login``. It travels in the
-    URL fragment (``#ods-login=``), so it never reaches server or proxy logs."""
+def dashboard_login_link(response: Response, payload: Annotated[Any, Body()] = None) -> dict:
+    """One-time sign-in token for ``ods dashboard-login`` (recovery, the
+    default) or ``ods remote pair`` (``{"purpose": "pair"}``). It travels in
+    the URL fragment (``#ods-login=``), so it never reaches server or proxy
+    logs."""
+    purpose = _link_purpose(payload)
     response.headers["Cache-Control"] = "no-store"
-    token = secrets.token_urlsafe(32)
-    now = time.time()
+    token = mint_login_link(purpose)
+    return {"token": token, "fragment": f"#ods-login={token}", "expiresIn": LOGIN_LINK_TTL_SECONDS,
+            "purpose": purpose}
+
+
+@router.post("/api/auth/dashboard-session/revoke-all", dependencies=[Depends(verify_api_key)])
+def dashboard_revoke_all(request: Request) -> JSONResponse:
+    """Owner-only "Sign out all phones" behind nginx's admin gate (or the
+    local CLI key). Every dashboard session and unused link stops working;
+    the password is unchanged. The calling browser, if it was signed in,
+    receives a fresh session so the owner is not locked out."""
     with _LOCK:
-        for stale in [key for key, expiry in _LOGIN_LINKS.items() if expiry <= now]:
-            del _LOGIN_LINKS[stale]
-        _LOGIN_LINKS[hashlib.sha256(token.encode("utf-8")).hexdigest()] = now + LOGIN_LINK_TTL_SECONDS
-    return {"token": token, "fragment": f"#ods-login={token}", "expiresIn": LOGIN_LINK_TTL_SECONDS}
+        try:
+            had_session = session_is_valid(request.cookies.get(SESSION_COOKIE_NAME, ""))
+        except HTTPException:
+            # A damaged revision record: replacing it below is the repair.
+            had_session = False
+        dashboard_password.bump_session_revision()
+        _LOGIN_LINKS.clear()
+        response = JSONResponse({"revoked": True, "session": had_session}, headers={"Cache-Control": "no-store"})
+        if had_session:
+            _set_session_cookie(response, request, time.time())
+    logger.info("dashboard sessions revoked client=%s", _client_key(request))
+    return response

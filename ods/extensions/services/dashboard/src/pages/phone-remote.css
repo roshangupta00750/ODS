@@ -1,0 +1,40 @@
+/* Owner page: Settings > Phone remote (reuses .owner-access from invites.css). */
+.phone-remote-state { display:inline-flex; align-items:center; gap:8px; }
+.phone-remote-address { font-size:14px !important; font-weight:450 !important; overflow-wrap:anywhere; }
+.phone-remote-command { margin:12px 0; padding:10px 12px; border:1px solid rgb(var(--theme-border)); border-radius:6px; background:rgb(var(--theme-bg) / .5); font-size:13px; overflow-x:auto; }
+.phone-remote-qr { display:flex; flex-direction:column; align-items:center; gap:12px; margin-top:20px; }
+.phone-remote-qr img { width:224px; height:224px; padding:10px; border-radius:10px; background:#fff; }
+.phone-remote-countdown { font-size:12px; color:rgb(var(--theme-text-muted)); font-variant-numeric:tabular-nums; }
+.phone-remote-countdown strong { color:rgb(var(--theme-text)); }
+.phone-remote-link { max-width:100%; font-size:11px; color:rgb(var(--theme-text-muted)); }
+.phone-remote-link summary { cursor:pointer; text-align:center; }
+.phone-remote-link code { display:block; margin-top:8px; overflow-wrap:anywhere; }
+.phone-remote-confirm { display:flex; gap:8px; flex-wrap:wrap; }
+
+/* Phone view: /remote, fullscreen and touch-sized for a 375px-wide phone. */
+.remote-view { min-height:100vh; min-height:100dvh; padding:max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); background:rgb(var(--theme-bg)); color:rgb(var(--theme-text)); font-size:15px; }
+.remote-view > * { max-width:560px; margin-inline:auto; }
+.remote-view-header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px; }
+.remote-view-header h1 { font-size:20px; font-weight:600; }
+.remote-view-header p { font-size:13px; color:rgb(var(--theme-text-muted)); margin-top:2px; }
+.remote-view-portal { display:flex; align-items:center; justify-content:center; gap:10px; width:100%; min-height:56px; margin-bottom:22px; border-radius:14px; background:rgb(var(--theme-accent)); color:rgb(var(--theme-bg)); font-size:17px; font-weight:600; text-decoration:none; }
+.remote-view-portal:active { transform:scale(.99); }
+.remote-view-section { margin-bottom:22px; }
+.remote-view-section h2 { font-size:13px; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:rgb(var(--theme-text-muted)); margin-bottom:8px; }
+.remote-view-list { border:1px solid rgb(var(--theme-border)); border-radius:12px; overflow:hidden; background:rgb(var(--theme-card) / .6); }
+.remote-view-row { display:flex; align-items:center; gap:12px; min-height:52px; padding:8px 14px; border-top:1px solid rgb(var(--theme-border)); }
+.remote-view-row:first-child { border-top:0; }
+.remote-view-row > span { flex:1 1 auto; min-width:0; }
+.remote-view-row strong { display:block; font-size:15px; font-weight:500; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.remote-view-row small { display:block; font-size:12px; color:rgb(var(--theme-text-muted)); }
+.remote-view-dot { width:9px; height:9px; flex-shrink:0; border-radius:50%; background:rgb(var(--theme-text-muted) / .5); }
+.remote-view-dot.is-good { background:#34d399; }
+.remote-view-dot.is-bad { background:#f87171; }
+.remote-view-dot.is-busy { background:#fbbf24; }
+.remote-view-button { flex-shrink:0; min-width:76px; min-height:40px; padding:0 14px; border:1px solid rgb(var(--theme-border)); border-radius:10px; font-size:14px; font-weight:500; }
+.remote-view-button:disabled { opacity:.5; }
+.remote-view-message { margin-bottom:16px; padding:10px 12px; border-radius:10px; border:1px solid rgb(var(--theme-border)); font-size:13px; line-height:1.5; }
+.remote-view-message.is-error { color:#fca5a5; border-color:rgb(248 113 113 / .4); }
+.remote-view-empty { padding:14px; font-size:13px; color:rgb(var(--theme-text-muted)); }
+.remote-view-footer { display:flex; flex-wrap:wrap; gap:10px 18px; justify-content:center; font-size:13px; color:rgb(var(--theme-text-muted)); }
+.remote-view-footer a, .remote-view-footer button { min-height:40px; text-decoration:underline; text-underline-offset:3px; }

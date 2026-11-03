@@ -230,3 +230,165 @@ def test_password_file_is_private_on_posix():
     dashboard_password.save("my chosen long passphrase")
     if os.name == "posix":
         assert stat.S_IMODE(dashboard_password.PASSWORD_FILE.stat().st_mode) == 0o600
+
+
+# --- Link purposes: recovery (default) and pair (phone remote) ---------------
+
+def _link(client, body=None):
+    if body is None:
+        return client.post("/api/auth/dashboard-session/link", headers=client.auth_headers)
+    return client.post("/api/auth/dashboard-session/link", headers=client.auth_headers, json=body)
+
+
+@pytest.mark.parametrize("body", [None, {}, {"purpose": "recovery"}])
+def test_links_default_to_recovery_and_ask_for_a_password(test_client, body):
+    dashboard_password.save("the original passphrase")
+    link = _link(test_client, body)
+    assert link.status_code == 200 and link.json()["purpose"] == "recovery"
+    signed_in = _login(test_client, token=link.json()["token"])
+    assert signed_in.status_code == 200 and signed_in.json()["passwordSetup"] is True
+
+
+@pytest.mark.parametrize("configured", [True, False])
+def test_pair_links_sign_in_without_password_setup(test_client, configured):
+    if configured:
+        dashboard_password.save("the original passphrase")
+    link = _link(test_client, {"purpose": "pair"})
+    assert link.status_code == 200
+    body = link.json()
+    assert body["purpose"] == "pair" and body["expiresIn"] == ds.LOGIN_LINK_TTL_SECONDS
+    assert link.headers["cache-control"] == "no-store"
+    signed_in = _login(test_client, token=body["token"])
+    assert signed_in.status_code == 200
+    assert signed_in.json() == {"signedIn": True, "passwordSetup": False}
+    assert ds.session_is_valid(_set_cookies(signed_in)[COOKIE].value)
+
+
+def test_pair_links_work_once_and_expire(test_client, monkeypatch):
+    first = _link(test_client, {"purpose": "pair"}).json()["token"]
+    assert _login(test_client, token=first).status_code == 200
+    assert _login(test_client, token=first).status_code == 401
+
+    second = _link(test_client, {"purpose": "pair"}).json()["token"]
+    real_time = ds.time.time
+    monkeypatch.setattr(ds.time, "time", lambda: real_time() + ds.LOGIN_LINK_TTL_SECONDS + 1)
+    assert _login(test_client, token=second).status_code == 401
+
+
+@pytest.mark.parametrize("body", [{"purpose": "owner"}, {"purpose": 1}, {"purpose": "pair", "x": 1}, ["pair"], "pair"])
+def test_unknown_link_purposes_are_rejected(test_client, body):
+    assert _link(test_client, body).status_code == 422
+    assert ds._LOGIN_LINKS == {}
+
+
+def test_pair_links_need_the_key(test_client):
+    assert test_client.post("/api/auth/dashboard-session/link", json={"purpose": "pair"}).status_code == 401
+    assert ds._LOGIN_LINKS == {}
+
+
+def test_link_tokens_are_never_logged(test_client, caplog):
+    caplog.set_level("DEBUG")
+    token = _link(test_client, {"purpose": "pair"}).json()["token"]
+    _login(test_client, token=token)
+    _login(test_client, token=token)
+    assert token not in caplog.text
+
+
+# --- Sign out all phones ------------------------------------------------------
+
+def _revoke_all(client, **kwargs):
+    return client.post("/api/auth/dashboard-session/revoke-all", **kwargs)
+
+
+def test_revoke_all_requires_the_key(test_client):
+    old = ds.issue_session()
+    test_client.cookies.set(COOKIE, old)
+    assert _revoke_all(test_client).status_code == 401
+    assert ds.session_is_valid(old)
+
+
+def test_revoke_all_signs_out_old_sessions_and_links_but_not_sign_in(test_client):
+    dashboard_password.save("the original passphrase")
+    old = ds.issue_session()
+    pair = _link(test_client, {"purpose": "pair"}).json()["token"]
+    test_client.cookies.clear()
+    result = _revoke_all(test_client, headers=test_client.auth_headers)
+    assert result.status_code == 200 and result.json() == {"revoked": True, "session": False}
+    assert COOKIE not in _set_cookies(result)
+    assert not ds.session_is_valid(old)
+    assert _login(test_client, token=pair).status_code == 401
+    # Sign-in keeps working, with the same password and with new links.
+    assert _login(test_client, password="the original passphrase").status_code == 200
+    fresh = _link(test_client, {"purpose": "pair"}).json()["token"]
+    signed_in = _login(test_client, token=fresh)
+    assert signed_in.status_code == 200
+    assert ds.session_is_valid(_set_cookies(signed_in)[COOKIE].value)
+
+
+def test_revoke_all_keeps_the_calling_browser_signed_in(test_client):
+    caller = ds.issue_session()
+    other = ds.issue_session()
+    test_client.cookies.set(COOKIE, caller)
+    result = _revoke_all(test_client, headers=test_client.auth_headers)
+    assert result.status_code == 200 and result.json()["session"] is True
+    renewed = _set_cookies(result)[COOKIE].value
+    assert renewed != caller and ds.session_is_valid(renewed)
+    assert not ds.session_is_valid(caller) and not ds.session_is_valid(other)
+
+
+def test_revoke_all_persists_privately_and_survives_reload():
+    import importlib
+    import os
+    import stat
+    before = ds.issue_session()
+    dashboard_password.bump_session_revision()
+    path = dashboard_password.PASSWORD_FILE
+    revision = dashboard_password.session_revision()
+    record = path.with_name("dashboard-session-revision.json")
+    assert len(revision) == 48 and record.is_file()
+    if os.name == "posix":
+        assert stat.S_IMODE(record.stat().st_mode) == 0o600
+    try:
+        importlib.reload(dashboard_password)
+        dashboard_password.PASSWORD_FILE = path
+        assert dashboard_password.session_revision() == revision
+        assert not ds.session_is_valid(before)
+    finally:
+        dashboard_password.PASSWORD_FILE = path
+
+
+def test_sessions_from_before_the_revision_existed_stay_valid():
+    # Upgrading must not sign anyone out until the owner asks for it.
+    assert dashboard_password.session_revision() == ""
+    assert ds.session_is_valid(ds.issue_session())
+
+
+def test_password_change_still_revokes_after_revoke_all(test_client):
+    dashboard_password.bump_session_revision()
+    old = ds.issue_session()
+    link = _link(test_client).json()["token"]
+    result = test_client.post("/api/auth/dashboard-session/password", headers=test_client.auth_headers,
+                              json={"password": "my replacement passphrase"})
+    assert result.status_code == 200
+    assert not ds.session_is_valid(old)
+    assert _login(test_client, token=link).status_code == 401
+    assert ds.session_is_valid(_set_cookies(result)[COOKIE].value)
+
+
+def test_damaged_session_revision_fails_closed(test_client):
+    dashboard_password.PASSWORD_FILE.with_name("dashboard-session-revision.json").write_text("{}")
+    test_client.cookies.set(COOKIE, "v1.99999999999.abc.def")
+    assert test_client.get("/api/auth/dashboard-session/verify").status_code == 503
+    # Sign out all phones replaces the damaged record and restores sign-in.
+    assert _revoke_all(test_client, headers=test_client.auth_headers).status_code == 200
+    assert ds.session_is_valid(ds.issue_session())
+
+
+def test_failed_revoke_all_write_preserves_sessions(test_client, monkeypatch):
+    old = ds.issue_session()
+    def failed_replace(*args):
+        raise OSError("fixture: storage full")
+    monkeypatch.setattr(dashboard_password.os, "replace", failed_replace)
+    assert _revoke_all(test_client, headers=test_client.auth_headers).status_code == 503
+    assert ds.session_is_valid(old)
+    assert list(dashboard_password.PASSWORD_FILE.parent.glob(".dashboard-session-revision-*")) == []

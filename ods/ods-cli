@@ -7687,6 +7687,15 @@ ${CYAN}Dashboard Sign-in:${NC}
   dashboard-login     Set up or recover your dashboard password with a one-time link
                       (http://localhost on this machine never asks)
 
+${CYAN}Phone Remote:${NC}
+  remote on [--host HOST]
+                      Turn on network access and show a QR code that signs a phone in
+  remote pair [--host HOST]
+                      Show a new one-time QR code for another phone (expires in 10 minutes)
+  remote status       Show whether network access is on and the phone address
+  remote off          Turn network access off and sign out every phone
+                      (plain HTTP on your Wi-Fi; outside your home use Tailscale)
+
 ${CYAN}Remote Provider Commands:${NC}
   remote-provider status [--json]
                       Show remote GPU route and egress status
@@ -7767,6 +7776,7 @@ ${CYAN}Examples:${NC}
   ods audit                     # Audit every extension contract
   ods audit --json whisper      # Audit one service as JSON
   ods dashboard-login           # Sign in to the dashboard from another device
+  ods remote on                 # Use ODS from a phone on this Wi-Fi (shows a QR code)
   ods agent status              # Check host agent health
   ods agent restart             # Restart host agent
   ods repair voice              # Start voice services and cache STT model
@@ -7853,6 +7863,23 @@ cmd_dashboard_login() {
 }
 
 #=============================================================================
+# Phone remote (scripts/ods-remote.sh, shared with the macOS CLI)
+#=============================================================================
+# Recreate only the dashboard container, the same way `ods restart dashboard`
+# does, so its LAN listener follows the new BIND_ADDRESS.
+ods_remote_recreate_dashboard() {
+    cmd_restart dashboard
+}
+
+cmd_remote() {
+    local helper="$SCRIPT_DIR/scripts/ods-remote.sh"
+    [[ -f "$helper" ]] || error "Missing $helper; reinstall or update ODS."
+    # shellcheck source=scripts/ods-remote.sh
+    . "$helper"
+    ods_remote_main "$@"
+}
+
+#=============================================================================
 # Main
 #=============================================================================
 case "${1:-help}" in
@@ -7886,6 +7913,7 @@ case "${1:-help}" in
     template|tmpl) shift; cmd_template "$@" ;;
     agent)        shift; cmd_agent "$@" ;;
     dashboard-login) shift; cmd_dashboard_login "$@" ;;
+    remote)       shift; cmd_remote "$@" ;;
     help|h|--help|-h) cmd_help ;;
     version|v|--version|-v) echo "ods-cli v${VERSION}" ;;
     *)           error "Unknown command: $1. Run 'ods help' for usage." ;;
