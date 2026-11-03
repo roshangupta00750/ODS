@@ -380,6 +380,9 @@ generate_ods_env() {
             _n_gpu_layers="$(normalize_n_gpu_layers "${N_GPU_LAYERS:-auto}")"
         fi
         upsert_env_value "$env_path" "N_GPU_LAYERS" "$_n_gpu_layers"
+        if [[ -n "${LLAMA_THREADS:-}" ]] && ! env_key_exists "$env_path" "LLAMA_THREADS"; then
+            upsert_env_value "$env_path" "LLAMA_THREADS" "$LLAMA_THREADS"
+        fi
 
         local _existing_bind
         _existing_bind=$(read_env_value "$env_path" "BIND_ADDRESS")
@@ -630,6 +633,7 @@ MODEL_PERFORMANCE_LABEL=$(dotenv_quote "Benchmark after first launch")
 GPU_BACKEND=apple
 HOST_RAM_GB=${SYSTEM_RAM_GB}
 N_GPU_LAYERS=${n_gpu_layers}
+$(if [[ -n "${LLAMA_THREADS:-}" ]]; then echo "LLAMA_THREADS=${LLAMA_THREADS}"; fi)
 $(if [[ -n "${LLAMA_SERVER_IMAGE:-}" ]]; then echo "LLAMA_SERVER_IMAGE=${LLAMA_SERVER_IMAGE}"; fi)
 #=== llama.cpp Runtime Tuning ===
 LLAMA_ARG_FLASH_ATTN=${LLAMA_ARG_FLASH_ATTN:-auto}
