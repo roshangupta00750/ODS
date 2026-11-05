@@ -207,7 +207,7 @@ def validate_config(config):
         )
         or not isinstance(config["dockerSocket"], str)
         or not re.fullmatch(
-            r"/Users/(?!\.{1,2}/)[A-Za-z0-9._-]+/(?:\.(?:docker|orbstack)/run/docker\.sock|\.colima/[A-Za-z0-9_-]+/docker\.sock)",
+            r"(?:/Users/(?!\.{1,2}/)[A-Za-z0-9._-]+/(?:\.(?:docker|orbstack)/run/docker\.sock|\.colima/[A-Za-z0-9_-]+/docker\.sock)|/Volumes/(?!\.{1,2}/)[A-Za-z0-9._-]+/colima/[A-Za-z0-9_-]+/docker\.sock)",
             config["dockerSocket"],
         )
         or not isinstance(config["dockerSha256"], str)
@@ -227,9 +227,12 @@ def native_binding(*, docker_binary, docker_host, owner_uid):
     docker = str(Path(docker_binary).resolve(strict=True))
     endpoint = docker_host
     home = Path(pwd.getpwuid(owner_uid).pw_dir)
+    # A Colima home on an external volume (COLIMA_HOME=/Volumes/<name>/colima) is
+    # outside the owner's home; the socket's owner is still checked below.
     if not re.fullmatch(
-        re.escape(str(home))
-        + r"/(?:\.(?:docker|orbstack)/run/docker\.sock|\.colima/[A-Za-z0-9_-]+/docker\.sock)",
+        r"(?:"
+        + re.escape(str(home))
+        + r"/(?:\.(?:docker|orbstack)/run/docker\.sock|\.colima/[A-Za-z0-9_-]+/docker\.sock)|/Volumes/(?!\.{1,2}/)[A-Za-z0-9._-]+/colima/[A-Za-z0-9_-]+/docker\.sock)",
         endpoint[7:],
     ):
         raise ValueError("native-inspection-socket-owner-mismatch")

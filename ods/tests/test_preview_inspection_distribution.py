@@ -516,6 +516,19 @@ def test_mac_endpoint_is_owner_bound_not_environment(tmp_path, monkeypatch, reso
     )
 
 
+def test_native_configuration_accepts_a_colima_home_on_an_external_volume():
+    document = dict(
+        imageId=IMAGE,
+        docker="/usr/local/Cellar/docker/29.6.1/bin/docker",
+        dockerSocket="/Volumes/ODS-Work/colima/ods/docker.sock",
+        dockerSha256="b" * 64,
+        ownerUid=501,
+        transport="docker-desktop",
+        snapshotRoot="/previews",
+    )
+    assert module.validate_config(document) == document
+
+
 @pytest.mark.parametrize(
     "field,value",
     [
@@ -528,6 +541,10 @@ def test_mac_endpoint_is_owner_bound_not_environment(tmp_path, monkeypatch, reso
         ("dockerSocket", "/Users/owner/.orbstack/../run/docker.sock"),
         ("dockerSocket", "/Users/owner/.orbstack/run/other.sock"),
         ("dockerSocket", "/tmp/docker.sock"),
+        ("dockerSocket", "/Volumes/ODS-Work/other/ods/docker.sock"),
+        ("dockerSocket", "/Volumes/../colima/ods/docker.sock"),
+        ("dockerSocket", "/Volumes/ODS-Work/colima/../docker.sock"),
+        ("dockerSocket", "/Volumes/ODS-Work/colima/ods/other.sock"),
         ("dockerSha256", "mutable"),
         ("dockerSha256", "a" * 63),
     ],

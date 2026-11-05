@@ -109,8 +109,9 @@ def load_config():
             )
             or not isinstance(endpoint, str)
             or not re.fullmatch(
-                re.escape(str(home))
-                + r"/(?:\.(?:docker|orbstack)/run/docker\.sock|\.colima/[A-Za-z0-9_-]+/docker\.sock)",
+                r"(?:"
+                + re.escape(str(home))
+                + r"/(?:\.(?:docker|orbstack)/run/docker\.sock|\.colima/[A-Za-z0-9_-]+/docker\.sock)|/Volumes/(?!\.{1,2}/)[A-Za-z0-9._-]+/colima/[A-Za-z0-9_-]+/docker\.sock)",
                 endpoint,
             )
             or not isinstance(config["dockerSha256"], str)
